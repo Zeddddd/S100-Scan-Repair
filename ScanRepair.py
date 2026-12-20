@@ -218,7 +218,7 @@ def gui():
     icon=Path(__file__).with_suffix('.ico')
     if icon.exists():
         root.iconbitmap(default=str(icon))
-    root.title('扫描修复助手  |  1.1.0')
+    root.title('扫描修复助手  |  1.1.1')
     root.geometry('800x590')
     root.minsize(690,550)
     root.configure(bg='#eff3f6')
@@ -258,7 +258,7 @@ def gui():
     box.grid(row=6,columnspan=3,sticky='nsew')
     def write(s):
         box.configure(state='normal');box.insert('end',s+'\n');box.see('end');box.configure(state='disabled')
-    write('S100 和 S20（实验性）均按格式检查。仅支持双包 .bag.active 中断。\n不会补造厂商签名、轨迹或点云。恢复后仍需在官方软件中验证。')
+    write('支持 SHARE S100 和 S20。仅处理两份 .bag.active 均未完成的项目。\n不会补造厂商签名、轨迹或点云。恢复后仍需在官方软件中验证。')
     def begin(repair):
         nonlocal busy,result
         if busy:return
