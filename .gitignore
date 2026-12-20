@@ -1,0 +1,6 @@
+*
+!/.gitignore
+!/README.md
+!/S100Repair.py
+!/S100Repair.ico
+!/test_repair.py
