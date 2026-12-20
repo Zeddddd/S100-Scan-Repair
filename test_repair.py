@@ -3,7 +3,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from S100Repair import run, header, field, u, q, baghead
+from ScanRepair import run, header, field, u, q, baghead
 
 
 def sample(topic):

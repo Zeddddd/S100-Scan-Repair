@@ -1,14 +1,27 @@
-# 扫描修复助手 · S100 / S20
+# SHARE 扫描修复助手 | S100 · S20
 
-适用于 SHARE 扫描异常中断后，主包和辅助包仍为 .bag.active、索引尚未写入的项目。Windows 本地运行，无需联网或登录。独立开发，与设备厂商无隶属关系。
+**[下载 Windows 免安装版](https://github.com/Zeddddd/SHARE-Scan-Repair/releases/latest/download/ScanRepair-Windows.zip)** · [查看版本说明](https://github.com/Zeddddd/SHARE-Scan-Repair/releases/latest)
+
+如果 SHARE S100 或 S20 扫描意外中断，导入时提示“无效点云”，可先检查项目中是否留下两份 `.bag.active` 文件。这个工具会尝试重建索引，生成独立副本和修复报告，原始文件保持不变。
+
+**S100 已用真实中断项目验证，S20 为实验性支持。** 工具在 Windows 本地运行，无需登录或联网，由独立开发者维护。两种设备的修复副本都需要在官方软件中另行验证。
 
 ## 快速使用
 
-1. 从仓库的 [Releases](https://github.com/Zeddddd/S100-Scan-Repair/releases/latest) 下载 ScanRepair-Windows.zip，解压得到 ScanRepair.exe 和 SHA256SUMS.txt。可用 PowerShell 执行 `Get-FileHash .\ScanRepair.exe -Algorithm SHA256`，与 SHA256SUMS.txt 核对。程序未做代码签名。
-2. 停止采集，等所有文件复制完成。保留设备原件和备份。
-3. 打开程序，选择直接包含 project_info.json 的单次扫描目录，点击 **检查项目**。
-4. 选择扫描目录以外的输出位置，按提示预留空间。点击 **生成修复副本**。等待完成后点击 **打开结果目录**。
-5. 查看修复报告中的雷达帧数、照片数、尾部舍弃字节和轨迹时间差。只用生成的副本在官方软件中尝试导入，确认轨迹和点云质量后再使用。
+1. 下载并解压 `ScanRepair-Windows.zip`，运行 `ScanRepair.exe`。程序未做代码签名。可在解压目录使用 PowerShell 运行 `Get-FileHash .\ScanRepair.exe -Algorithm SHA256`，与 `SHA256SUMS.txt` 核对。
+2. 确认采集已停止、文件已复制完毕。选择直接包含 `project_info.json` 的单次扫描目录，点击 **检查项目**。
+3. 在原目录之外选择输出位置，按提示预留空间，点击 **生成修复副本**。
+4. 点击 **打开结果目录**，查看修复报告中的雷达记录数、照片数、尾部舍弃字节和轨迹时间差。只用副本尝试导入，检查轨迹及点云质量。
+
+## 项目目录示例
+
+~~~text
+单次扫描目录/
+├── project_info.json
+├── all_….bag.active
+└── info/
+    └── info_….bag.active
+~~~
 
 ## 兼容性
 
@@ -22,7 +35,7 @@
 
 ## 支持范围
 
-从 v1.1.0 起，不再要求型号字段包含 S100。型号缺失也可以检查。项目须明确标记为未完成，根目录有唯一的 all_*.bag.active，info 目录有唯一的 info_*.bag.active。两者均须为未压缩的 ROS BAG 2.0，索引位置为零。单个数据块上限为 512 MiB。
+从 v1.1.0 起，程序按文件格式和雷达通道判断兼容性，型号字段缺失也可检查。项目须明确标记为未完成，根目录有唯一的 `all_*.bag.active`，info 目录有唯一的 `info_*.bag.active`。两者均须为未压缩的 ROS BAG 2.0，索引位置为零。单个数据块上限为 512 MiB。
 
 程序重建消息索引、连接表和分块目录，回读文件头和目录，按主包重新统计记录时长和照片数，并将副本标记为已完成。已有点云和其他配套文件随副本保留。遇到可识别的末尾截断时，仅保留完整记录。部分异常会中止处理。
 
@@ -39,7 +52,7 @@
 在 Windows 上使用 Python 3.12 和自带的 Tkinter。源码与 ICO 放在同一目录。测试只在临时目录构造模拟记录。
 
 ~~~powershell
-python S100Repair.py
+python ScanRepair.py
 python -m unittest -v
 ~~~
 
@@ -47,7 +60,7 @@ python -m unittest -v
 
 ~~~powershell
 python -m pip install pyinstaller==6.22.3
-python -m PyInstaller --name ScanRepair --onefile --windowed --noupx --clean --icon S100Repair.ico --add-data "S100Repair.ico;." S100Repair.py
+python -m PyInstaller --name ScanRepair --onefile --windowed --noupx --clean --icon ScanRepair.ico --add-data "ScanRepair.ico;." ScanRepair.py
 ~~~
 
 生成文件位于 dist 目录。只发布经过检查的程序，避免共享构建日志、打包配置及本机路径。
