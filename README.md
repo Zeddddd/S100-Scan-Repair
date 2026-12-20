@@ -4,7 +4,7 @@
 
 ## 快速使用
 
-1. 从仓库的 [Releases](../../releases/latest) 下载 S100Repair.exe。可用 PowerShell 执行 `Get-FileHash .\S100Repair.exe -Algorithm SHA256`，与 SHA256SUMS.txt 核对。程序未做代码签名。
+1. 从仓库的 [Releases](https://github.com/Zeddddd/S100-Scan-Repair/releases/latest) 下载 S100Repair-Windows.zip，解压得到 S100Repair.exe 和 SHA256SUMS.txt。可用 PowerShell 执行 `Get-FileHash .\S100Repair.exe -Algorithm SHA256`，与 SHA256SUMS.txt 核对。程序未做代码签名。
 2. 停止采集，等所有文件复制完成。保留设备原件和备份。
 3. 打开程序，选择直接包含 project_info.json 的单次扫描目录，点击 **检查项目**。
 4. 选择扫描目录以外的输出位置，按提示预留空间。点击 **生成修复副本**。等待完成后点击 **打开结果目录**。
@@ -41,3 +41,4 @@ python -m PyInstaller --onefile --windowed --noupx --clean --icon S100Repair.ico
 ~~~
 
 生成文件位于 dist 目录。只发布经过检查的程序，避免共享构建日志、打包配置及本机路径。
+
