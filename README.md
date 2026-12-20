@@ -1,18 +1,28 @@
-# S100 扫描修复助手
+# 扫描修复助手 · S100 / S20
 
-适用于 SHARE S100 异常中断后，主包和辅助包仍为 .bag.active、索引尚未写入的项目。Windows 本地运行，无需联网或登录。独立开发，与设备厂商无隶属关系。
+适用于 SHARE 扫描异常中断后，主包和辅助包仍为 .bag.active、索引尚未写入的项目。Windows 本地运行，无需联网或登录。独立开发，与设备厂商无隶属关系。
 
 ## 快速使用
 
-1. 从仓库的 [Releases](https://github.com/Zeddddd/S100-Scan-Repair/releases/latest) 下载 S100Repair-Windows.zip，解压得到 S100Repair.exe 和 SHA256SUMS.txt。可用 PowerShell 执行 `Get-FileHash .\S100Repair.exe -Algorithm SHA256`，与 SHA256SUMS.txt 核对。程序未做代码签名。
+1. 从仓库的 [Releases](https://github.com/Zeddddd/S100-Scan-Repair/releases/latest) 下载 ScanRepair-Windows.zip，解压得到 ScanRepair.exe 和 SHA256SUMS.txt。可用 PowerShell 执行 `Get-FileHash .\ScanRepair.exe -Algorithm SHA256`，与 SHA256SUMS.txt 核对。程序未做代码签名。
 2. 停止采集，等所有文件复制完成。保留设备原件和备份。
 3. 打开程序，选择直接包含 project_info.json 的单次扫描目录，点击 **检查项目**。
 4. 选择扫描目录以外的输出位置，按提示预留空间。点击 **生成修复副本**。等待完成后点击 **打开结果目录**。
 5. 查看修复报告中的雷达帧数、照片数、尾部舍弃字节和轨迹时间差。只用生成的副本在官方软件中尝试导入，确认轨迹和点云质量后再使用。
 
+## 兼容性
+
+| 设备或数据类型 | 雷达通道 | 验证范围 |
+| --- | --- | --- |
+| S100 | /lidar_packets | 真实中断项目已在旧版验证，新版有模拟回归测试 |
+| S20（实验性） | /livox/lidar | 使用已完成项目的本地副本模拟中断，未验证真实断电或官方软件导入 |
+| 其他型号 | 上述通道之一 | 可尝试，尚未验证 |
+
+初检会核对目录、包头和首块压缩方式。修复时主包须包含上述两种雷达通道中的一种，均无或两者都有时停止。仅按记录通道统计，不解析点云载荷。未知相机通道保留原计数。时长为主包首尾消息的时间差，可能包含准备和收尾阶段，与设备显示的作业时长存在差异。
+
 ## 支持范围
 
-程序要求设备型号包含 S100，项目未标记完成，根目录有唯一的 all_*.bag.active，info 目录有唯一的 info_*.bag.active。两者均须为未压缩的 ROS BAG 2.0，索引位置为零。单个数据块上限为 512 MiB。
+从 v1.1.0 起，不再要求型号字段包含 S100。型号缺失也可以检查。项目须明确标记为未完成，根目录有唯一的 all_*.bag.active，info 目录有唯一的 info_*.bag.active。两者均须为未压缩的 ROS BAG 2.0，索引位置为零。单个数据块上限为 512 MiB。
 
 程序重建消息索引、连接表和分块目录，回读文件头和目录，按主包重新统计记录时长和照片数，并将副本标记为已完成。已有点云和其他配套文件随副本保留。遇到可识别的末尾截断时，仅保留完整记录。部分异常会中止处理。
 
@@ -37,7 +47,7 @@ python -m unittest -v
 
 ~~~powershell
 python -m pip install pyinstaller==6.22.3
-python -m PyInstaller --onefile --windowed --noupx --clean --icon S100Repair.ico --add-data "S100Repair.ico;." S100Repair.py
+python -m PyInstaller --name ScanRepair --onefile --windowed --noupx --clean --icon S100Repair.ico --add-data "S100Repair.ico;." S100Repair.py
 ~~~
 
 生成文件位于 dist 目录。只发布经过检查的程序，避免共享构建日志、打包配置及本机路径。

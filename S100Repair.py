@@ -1,4 +1,4 @@
-"""SHARE S100 interrupted recording recovery. Python 3.12+, standard library."""
+"""SHARE interrupted recording recovery. Python 3.12+, standard library."""
 from pathlib import Path
 import os, sys, struct, shutil, json, collections, time, io
 
@@ -54,7 +54,7 @@ def rebuild(src,dest,progress):
                 if f.tell()+n>size:
                     cut=size-start; break
                 f.seek(n,1); continue
-            check(h['op']==b'\5' and h['compression']==b'none','仅支持未压缩的 S100 数据块')
+            check(h['op']==b'\5' and h['compression']==b'none','仅支持未压缩的 ROS BAG 数据块')
             base=f.tell()
             check(n<=512*2**20 and (n or size-base<=512*2**20),'单块超过 512 MB，停止处理')
             raw=f.read(n or size-base)
@@ -124,15 +124,21 @@ def run(src,folder=None,log=print,progress=lambda n:None):
     meta=src/'project_info.json'
     check(meta.is_file(),'请选择直接包含 project_info.json 的单次扫描目录')
     j=json.loads(meta.read_text(encoding='utf-8-sig'))
-    check('S100' in j.get('device_model','').upper(),'仅适用 SHARE S100')
-    log('SHARE S100 扫描项目')
+    check(isinstance(j,dict) and isinstance(j.get('project_finished'),bool),
+          '未找到有效项目状态，请检查扫描目录')
+    log('按文件格式检查，不限制设备型号。')
     files=snapshot(src)
     bags=[]
     for parent,key in [(src,'all_'),(src/'info','info_')]:
         matches=[f for f in files if f.parent==parent and f.name.startswith(key) and f.name.endswith(('.bag.active','.bag'))]
         check(len(matches)==1,'需要唯一的 '+key+' 数据包，请检查缺失或重名文件')
         f=matches[0]
-        with f.open('rb') as stream: ip=baghead(stream)
+        with f.open('rb') as stream:
+            ip=baghead(stream)
+            if not ip:
+                first,_=record(stream)
+                check(first.get('op')==b'\5' and first.get('compression')==b'none',
+                      '首块缺失或不支持该压缩格式')
         log(('主数据包' if parent==src else '辅助包')+'   '+('已有索引' if ip else '缺少索引'))
         bags.append((f,ip))
     if all(ip for f,ip in bags):
@@ -142,13 +148,13 @@ def run(src,folder=None,log=print,progress=lambda n:None):
           '项目状态与典型中断不符，未修改')
     total=sum(v[0] for v in files.values())
     need=int(total*1.1)+64*2**20
-    log(f'符合中断特征，建议预留 {need/2**30:.2f} GB。')
+    log(f'初检通过，修复时还将验证雷达记录。建议预留 {need/2**30:.2f} GB。')
     if not any((src/'pointcloud.pcd').glob('*.pcd')): log('缺少 PCD 预览，本工具不生成点云。')
     if not folder: return
     folder=Path(folder).resolve()
     check(folder.is_dir() and not folder.is_relative_to(src),'输出位置须为原扫描目录以外的现有文件夹')
     check(shutil.disk_usage(folder).free>=need,'输出磁盘空间不足')
-    job=folder/time.strftime('S100_%Y%m%d_%H%M%S')
+    job=folder/time.strftime('Scan_%Y%m%d_%H%M%S')
     job.mkdir()
     tmp=job/'partial'; tmp.mkdir()
     log('正在复制配套文件…')
@@ -170,12 +176,22 @@ def run(src,folder=None,log=print,progress=lambda n:None):
         done+=files[f][0]
         note(f'{label}   {num} 块，{sum(cnt.values())} 条消息，尾部舍弃 {cut} 字节')
         if f.parent==src:
-            check(cnt['/lidar_packets']>0,'未找到雷达记录')
+            radar=[k for k in ('/lidar_packets','/livox/lidar') if cnt[k]]
+            check(len(radar)==1,'未识别雷达记录或存在多路雷达，未生成完成项目')
+            frames=cnt[radar[0]]
+            note('雷达记录类型为 '+('Livox' if radar[0]=='/livox/lidar' else 'Lidar packets'))
             sec=round(end-start,1)
-            j.update(work_duration=sec,left_image_count=cnt['/camera_agent/img_left/compressed'],
-                     right_image_count=cnt['/camera_agent/img_right/compressed'],
-                     navi_image_count=cnt['/usb_cam/image_raw/compressed'],project_finished=True)
-            note(f"记录 {sec} 秒，雷达 {cnt['/lidar_packets']} 帧，左右照片 {j['left_image_count']} / {j['right_image_count']} 张")
+            j.update(work_duration=sec,project_finished=True)
+            for key,topic in [('left_image_count','/camera_agent/img_left/compressed'),
+                              ('right_image_count','/camera_agent/img_right/compressed'),
+                              ('navi_image_count','/usb_cam/image_raw/compressed')]:
+                if cnt[topic]:
+                    j[key]=cnt[topic]
+                elif key in j:
+                    note('有相机通道未识别，保留其原始计数。')
+            left=cnt['/camera_agent/img_left/compressed'] or '未知'
+            right=cnt['/camera_agent/img_right/compressed'] or '未知'
+            note(f"估算记录时长 {sec} 秒，雷达 {frames} 条，左右照片 {left} / {right} 张")
             try:
                 last=float((tmp/'frame_pose.txt').read_text().strip().splitlines()[-1].split()[0])
                 note(f'记录末尾比最后轨迹晚 {max(0,end-last):.1f} 秒。')
@@ -197,12 +213,12 @@ def gui():
     import queue,threading
     if sys.platform=='win32':
         import ctypes
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('S100.ScanRepair.Desktop')
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('ScanRepair.Local.Desktop')
     root=tk.Tk()
     icon=Path(__file__).with_suffix('.ico')
     if icon.exists():
         root.iconbitmap(default=str(icon))
-    root.title('S100 扫描修复助手  |  1.0.1')
+    root.title('扫描修复助手  |  1.1.0')
     root.geometry('800x590')
     root.minsize(690,550)
     root.configure(bg='#eff3f6')
@@ -210,7 +226,7 @@ def gui():
     root.option_add('*Font',font)
     bar=tk.Frame(root,bg='#123346',padx=25,pady=16)
     bar.pack(fill='x')
-    tk.Label(bar,text='S100   扫描修复助手',bg='#123346',fg='white',font=(font[0],17,'bold')).pack(side='left')
+    tk.Label(bar,text='扫描修复助手',bg='#123346',fg='white',font=(font[0],17,'bold')).pack(side='left')
     tk.Label(bar,text='离线处理   /   只写副本',bg='#123346',fg='#89dfd2').pack(side='right')
     panel=tk.Frame(root,bg='#eff3f6',padx=24,pady=15)
     panel.pack(fill='both',expand=True)
@@ -242,7 +258,7 @@ def gui():
     box.grid(row=6,columnspan=3,sticky='nsew')
     def write(s):
         box.configure(state='normal');box.insert('end',s+'\n');box.see('end');box.configure(state='disabled')
-    write('适用于主包和辅助包均为 .bag.active 且索引未完成的 S100 项目。\n不会补造厂商签名、轨迹或点云。恢复后仍需在官方软件中验证。')
+    write('S100 和 S20（实验性）均按格式检查。仅支持双包 .bag.active 中断。\n不会补造厂商签名、轨迹或点云。恢复后仍需在官方软件中验证。')
     def begin(repair):
         nonlocal busy,result
         if busy:return

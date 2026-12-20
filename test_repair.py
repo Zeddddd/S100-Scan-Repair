@@ -41,6 +41,32 @@ class Repair(unittest.TestCase):
             self.assertNotIn(value, report)
         self.assertIsNone(run(out, self.root, log=lambda _: None))
 
+    def test_s20(self):
+        meta = self.src/'project_info.json'
+        meta.write_text(json.dumps(dict(device_model='SHARE SLAM S20', project_finished=False, left_image_count=10)))
+        self.main.write_bytes(sample(b'/livox/lidar'))
+        out = self.repair()
+        info = json.loads((out/'project_info.json').read_text())
+        self.assertEqual(info['device_model'], 'SHARE SLAM S20')
+        self.assertTrue(info['project_finished'])
+        self.assertEqual(info['left_image_count'], 10)
+        self.assertNotIn('navi_image_count', info)
+
+    def test_without_model(self):
+        (self.src/'project_info.json').write_text(json.dumps(dict(project_finished=False)))
+        self.assertTrue(self.repair().is_dir())
+
+    def test_unrecognized_topic(self):
+        self.main.write_bytes(sample(b'/unknown'))
+        with self.assertRaisesRegex(ValueError, '雷达'):
+            self.repair()
+        self.assertFalse(list(self.root.glob('Scan_*/private_sample')))
+
+    def test_compression(self):
+        self.main.write_bytes(sample(b'/livox/lidar').replace(b'compression=none', b'compression=bz2x'))
+        with self.assertRaisesRegex(ValueError, '压缩'):
+            run(self.src, log=lambda _: None)
+
     def test_tail(self):
         self.main.write_bytes(self.main.read_bytes()[:-2])
         out = self.repair()
