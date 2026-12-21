@@ -65,3 +65,6 @@ python -m PyInstaller --name ScanRepair --onefile --windowed --noupx --clean --i
 
 生成文件位于 dist 目录。只发布经过检查的程序，避免共享构建日志、打包配置及本机路径。
 
+## 许可证
+
+本仓库的原创代码采用 [GNU GPL 第 3 版](LICENSE)（GPL-3.0-only）。第三方组件和素材保留各自的许可。
